@@ -1,6 +1,7 @@
 /**
  * The demo's stand-in for the backend. It keeps documents in this browser and finds the
- * passage that shares the most meaningful words with the question. No model is involved.
+ * passage that shares the most meaningful words with the question, counting everyday words
+ * for the same thing as one ("laptop" and "device"). No model is involved.
  * The full app uses embeddings and a language model instead.
  */
 import faq from "../../../backend/data/sample-docs/faq.txt?raw";
@@ -24,7 +25,8 @@ const SAMPLES = {
 const STOP_WORDS = new Set(
   ("a an and any are as at be been by can could did do does for from get give had has have how i if in is it its " +
     "many may me much must my of on or our shall should so tell than that the their them then there they this to " +
-    "us was we were what when where which who whom why will with would you your happen happens need").split(" "),
+    "us was we were what when where which who whom why will with would you your happen happens need " +
+    "ask early late soon long help please want think got take").split(" "),
 );
 
 let memory = null;
@@ -82,10 +84,45 @@ function stem(word) {
     .replace(/(ing|ed|es|s)$/, (end, _, at) => (at > 3 ? "" : end))
     .replace(/e$/, "");
 }
-const terms = (text) =>
-  (text.toLowerCase().match(/[a-z0-9']+/g) || []).filter((word) => !STOP_WORDS.has(word)).map(stem);
 
-/** A question in an FAQ belongs with the answer under it. */
+/** Words people use for the thing on the left, which is how the documents say it. */
+const SAME_THING = {
+  annualleave: ["annual leave", "leave request", "request leave", "my leave", "holiday", "vacation", "time off", "days off", "day off"],
+  device: ["laptop", "computer", "phone", "tablet", "machine"],
+  payroll: ["salary", "salaries", "wage", "payslip", "pay", "paid", "pay day"],
+  "multi-factor": ["2fa", "mfa", "two-factor", "two factor", "multi factor"],
+  suspicious: ["phishing", "scam", "spam", "fake", "strange"],
+  incident: ["hacked", "breach", "stolen", "attack"],
+  problem: ["broken", "bug", "issue", "error", "not working", "crashed", "cracked", "damaged"],
+  internet: ["wifi", "wi-fi", "network", "hotspot"],
+  manager: ["boss", "supervisor", "team lead"],
+  tool: ["app", "software", "program"],
+  communication: ["talk", "chat", "message", "call"],
+  onboarding: ["induction", "orientation", "starting", "new job"],
+  remote: ["from home", "cafe", "work from"],
+  lock: ["screen"],
+  people: ["colleague", "friend", "family", "someone", "coworker"],
+};
+const SYNONYMS = Object.entries(SAME_THING)
+  .flatMap(([name, words]) => words.map((word) => [word, name]))
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([word, name]) => [new RegExp(`\\b${word}(?:e?s)?\\b`, "g"), ` ${name} `]);
+
+const terms = (text) =>
+  (SYNONYMS.reduce((all, [word, name]) => all.replace(word, name), text.toLowerCase()).match(/[a-z0-9'-]+/g) || [])
+    .filter((word) => !STOP_WORDS.has(word))
+    .map(stem);
+
+/** What an answer to each kind of question usually contains. */
+const EXPECTS = [
+  [/^(when|how (early|soon|long|late))\b/i, /\b(before|during|after|until|at least|as soon as|\d+:\d+)\b/i],
+  [/^how (many|much)\b/i, /\d/],
+  [/^who\b/i, /\b(team|department|managers?|support)\b/i],
+];
+
+const isHeading = (part) => wordCount(part) <= 6 && !/[.!?:]$/.test(part);
+
+/** A question in an FAQ belongs with the answer under it. A heading alone is not an answer. */
 function passages(text) {
   const parts = paragraphs(text);
   const result = [];
@@ -93,7 +130,7 @@ function passages(text) {
     if (parts[i].endsWith("?") && parts[i + 1]) {
       result.push({ match: `${parts[i]} ${parts[i + 1]}`, answer: parts[i + 1] });
       i += 1;
-    } else {
+    } else if (!isHeading(parts[i]) || parts.length === 1) {
       result.push({ match: parts[i], answer: parts[i] });
     }
   }
@@ -109,12 +146,14 @@ function search(question) {
     passages(source.text).map((passage) => ({ ...passage, source, words: new Set(terms(passage.match)) })),
   );
   const asked = [...new Set(terms(question))];
+  const expected = EXPECTS.find(([kind]) => kind.test(question))?.[1];
   const rarity = (word) => Math.log(1 + all.length / (1 + all.filter((p) => p.words.has(word)).length));
   const ranked = all
     .map((passage) => {
       const hits = asked.filter((word) => passage.words.has(word));
       const score = hits.reduce((sum, word) => sum + rarity(word), 0) / Math.sqrt(4 + passage.words.size);
-      return { ...passage, score, coverage: asked.length ? hits.length / asked.length : 0 };
+      const fits = expected?.test(passage.answer) ? 1.4 : 1;
+      return { ...passage, score: score * fits, coverage: asked.length ? hits.length / asked.length : 0 };
     })
     .filter((passage) => passage.coverage >= 0.34)
     .sort((a, b) => b.score - a.score);
