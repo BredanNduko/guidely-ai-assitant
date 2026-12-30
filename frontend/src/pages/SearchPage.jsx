@@ -75,7 +75,10 @@ export default function SearchPage() {
                 <button
                   type="button"
                   className="button example"
-                  onClick={() => setQuestion(example)}
+                  onClick={() => {
+                    setQuestion(example);
+                    runSearch(example);
+                  }}
                 >
                   {example}
                 </button>

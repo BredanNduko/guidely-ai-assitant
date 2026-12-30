@@ -322,3 +322,16 @@ body {
   .button.primary { width: 100%; }
   .document-card .button.danger { width: 100%; }
 }
+
+/* Demo */
+.demo-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 16px;
+  padding: 10px 20px;
+  background: #eff4ff;
+  font-size: 0.9rem;
+}
+.demo-note p { margin: 0; max-width: 62ch; }
+.demo-note button { flex-shrink: 0; }

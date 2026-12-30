@@ -1,3 +1,5 @@
+import { demo } from "../demo/server.js";
+
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 const NETWORK_ERROR =
@@ -57,6 +59,7 @@ async function request(path, options = {}) {
 }
 
 export function searchQuestion(question) {
+  if (__DEMO__) return demo.searchQuestion(question);
   return request("/search/", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -65,10 +68,13 @@ export function searchQuestion(question) {
 }
 
 export function getDocuments() {
+  if (__DEMO__) return demo.getDocuments();
   return request("/documents/");
 }
 
 export function uploadDocument(file) {
+  if (__DEMO__) return demo.uploadDocument(file);
+
   const formData = new FormData();
   formData.append("file", file);
 
@@ -76,18 +82,22 @@ export function uploadDocument(file) {
 }
 
 export function deleteDocument(filename) {
+  if (__DEMO__) return demo.deleteDocument(filename);
   return request(`/documents/${encodeURIComponent(filename)}`, { method: "DELETE" });
 }
 
 export function reindexDocuments() {
+  if (__DEMO__) return demo.reindexDocuments();
   return request("/documents/reindex", { method: "POST" });
 }
 
 export function getHealth() {
+  if (__DEMO__) return demo.getHealth();
   return request("/health");
 }
 
 export function getMetrics() {
+  if (__DEMO__) return demo.getMetrics();
   return request("/metrics");
 }
 

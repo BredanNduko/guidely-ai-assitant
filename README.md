@@ -4,6 +4,8 @@ Guidely is an internal knowledge assistant that helps users find information fro
 
 Instead of manually searching through policies, guides, manuals, and FAQs, users can ask questions in plain language and receive a concise answer together with the sources used to produce it.
 
+**Try it:** https://bredan-nduko.vercel.app/demo/guidely/ (a demo that runs in your browser and finds answers by matching words)
+
 ## How It Works
 
 Guidely follows a simple Retrieval-Augmented Generation (RAG) pipeline:

@@ -160,7 +160,7 @@ export default function AdminPage() {
       <section className="card status-card" aria-label="System status">
         <h2 className="section-title">System Status</h2>
         <p className={health ? "status-healthy" : "status-down"}>
-          {health ? "\u25CF Backend healthy" : "\u25CF Backend unreachable"}
+          {health ? "\u25CF Working" : "\u25CF Can't reach the server"}
         </p>
         {health && (
           <ul className="status-list">
